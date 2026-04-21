@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ScamShield AI</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to right, #141e30, #243b55);
+            color: white;
+            text-align: center;
+            margin-top: 80px;
+        }
+
+        .container {
+            background: #1e2a38;
+            padding: 30px;
+            border-radius: 12px;
+            width: 400px;
+            margin: auto;
+            box-shadow: 0px 0px 20px rgba(0,0,0,0.5);
+        }
+
+        textarea {
+            width: 100%;
+            height: 100px;
+            border-radius: 8px;
+            border: none;
+            padding: 10px;
+        }
+
+        button {
+            background: #ff4b2b;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin-top: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #ff416c;
+        }
+
+        #result {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        .scam {
+            color: #ff4b2b;
+        }
+
+        .real {
+            color: #00ffcc;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>🚨 ScamShield AI</h2>
+
+    <textarea id="inputText" placeholder="Paste suspicious message here..."></textarea>
+
+    <button onclick="checkScam()">Analyze</button>
+    <button onclick="loadHistory()">View History</button>
+    <button onclick="loadStats()">View Stats</button>
+    
+
+    <div id="result"></div>
+    <canvas id="myChart" width="300" height="300"></canvas>
+</div>
+
+    <script>
+    async function checkScam() {
+        const text = document.getElementById("inputText").value;
+
+        const response = await fetch("http://127.0.0.1:8000/predict", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ text: text })
+        });
+
+        const data = await response.json();
+
+        let colorClass = data.prediction === "Scam" ? "scam" : "real";
+
+        document.getElementById("result").innerHTML =
+            "<h3 class='" + colorClass + "'>Result: " + data.prediction + "</h3>" +
+            "<p><b>Risk Score:</b> " + data.risk_score + "%</p>" +
+            "<p><b>Why?</b> " + data.reasons.join(", ") + "</p>";
+    }
+
+    async function loadHistory() {
+        const response = await fetch("http://127.0.0.1:8000/history");
+        const data = await response.json();
+
+        let html = "<h3>History</h3>";
+
+        data.forEach(item => {
+            html += `
+                <p>
+                    <b>Text:</b> ${item.text} <br>
+                    <b>Result:</b> ${item.prediction} <br>
+                    <b>Risk:</b> ${item.risk}% <br><br>
+                </p>
+            `;
+        });
+
+        document.getElementById("result").innerHTML = html;
+    }
+
+    let chart;
+
+async function loadStats() {
+    const response = await fetch("http://127.0.0.1:8000/stats");
+    const data = await response.json();
+
+    document.getElementById("result").innerHTML = `
+        <h3>📊 Analytics</h3>
+        <p><b>Total Checks:</b> ${data.total}</p>
+        <p style="color:red;"><b>Scam:</b> ${data.scam}</p>
+        <p style="color:lightgreen;"><b>Real:</b> ${data.real}</p>
+    `;
+
+    const ctx = document.getElementById('myChart').getContext('2d');
+
+    if (chart) {
+        chart.destroy();
+    }
+
+    chart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: ['Scam', 'Real'],
+            datasets: [{
+                data: [data.scam, data.real],
+                backgroundColor: ['#ff4b2b', '#00ffcc']
+            }]
+        }
+    });
+}
+    </script>
+
+</body>
+</html>
